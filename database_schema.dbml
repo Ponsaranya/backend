@@ -1,0 +1,281 @@
+// Loan Origination System Database Schema
+// Generated from Spring Boot JPA Entities
+
+Project loan_origination_system {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Complete database schema for loan Table internal_notes {
+  note_id bigint [pk, increment]
+  application_id bigint [ref: > loan_applications.application_id, not null]
+  member_id bigint [ref: > members.member_id, not null]
+  note_content text [not null]
+  created_at timestamp [default: `now()`]
+  
+  Note: 'Internal staff notes on loan applications'
+} system
+    Supporting customer registration, loan applications, and approval workflow
+  '''
+}
+
+// ===============================
+// AUTHENTICATION & USERS
+// ===============================
+
+Table users {
+  customer_id bigint [pk]
+  username varchar [unique, not null]
+  password_hash varchar(255) [not null]
+  is_new_user boolean [default: true]
+  activation_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Note: 'Customer accounts for loan applications'
+}
+
+Table roles {
+  role_id bigint [pk]
+  role_name varchar(50) [unique, not null]
+  
+  Note: 'User roles: CUSTOMER, MAKER, CHECKER'
+}
+
+Table members {
+  member_id bigint [pk]
+  username varchar(100) [unique, not null]
+  password_hash varchar(255) [not null]
+  role_id bigint [ref: > roles.role_id, not null]
+  
+  Note: 'Bank staff members (loan officers, checkers)'
+}
+
+// ===============================
+// LOOKUP TABLES
+// ===============================
+
+Table gender_lookup {
+  gender_id integer [pk]
+  gender_name varchar(20) [unique, not null]
+  
+  Note: 'Gender options: Male, Female, Other'
+}
+
+Table marital_status_lookup {
+  marital_status_id integer [pk]
+  status_name varchar(30) [unique, not null]
+  
+  Note: 'Marital status: Single, Married, Divorced, Widowed'
+}
+
+Table occupation_lookup {
+  occupation_id integer [pk]
+  occupation_name varchar(100) [unique, not null]
+  
+  Note: 'Occupation types: Salaried, Self-Employed, Business Owner, etc.'
+}
+
+Table loan_status_lookup {
+  status_id integer [pk]
+  status_name varchar(50) [unique, not null]
+  description varchar(255)
+  
+  Note: 'Loan statuses: DRAFT, SUBMITTED, UNDER_REVIEW, APPROVED, REJECTED, etc.'
+}
+
+Table document_types {
+  document_type_id integer [pk]
+  type_name varchar(100) [unique, not null]
+  
+  Note: 'Document types: Aadhaar, PAN, Passport, Bank Statements, etc.'
+}
+
+// ===============================
+// CUSTOMER DETAILS
+// ===============================
+
+Table personal_details {
+  user_id bigint [pk, ref: > users.customer_id]
+  first_name varchar(100) [not null]
+  middle_name varchar(100)
+  last_name varchar(100) [not null]
+  email varchar(255) [unique]
+  date_of_birth date [not null]
+  gender_id integer [ref: > gender_lookup.gender_id]
+  marital_status_id integer [ref: > marital_status_lookup.marital_status_id]
+  phone_number varchar(15) [not null]
+  alternate_phone varchar(15)
+  current_address text [not null]
+  permanent_address text [not null]
+  aadhaar_number varchar(12) [unique]
+  pan_number varchar(10) [unique]
+  updated_at timestamp [default: `now()`]
+  
+  Note: 'Customer personal information and address details'
+}
+
+Table employment_details {
+  user_id bigint [pk, ref: > users.customer_id]
+  occupation_id integer [ref: > occupation_lookup.occupation_id]
+  employer_name varchar(255)
+  job_title varchar(255)
+  work_experience_years integer
+  annual_income decimal(15,2)
+  employer_address varchar(500)
+  updated_at timestamp [default: `now()`]
+  
+  Note: 'Customer employment and income information'
+}
+
+Table nominee_details {
+  nominee_id bigint [pk]
+  application_id bigint [ref: > loan_applications.application_id, not null]
+  nominee_name varchar(255) [not null]
+  relationship varchar(100) [not null]
+  nominee_dob date
+  nominee_address varchar(500)
+  nominee_phone varchar(15)
+  nominee_email varchar(255)
+  nominee_aadhaar varchar(12)
+  nominee_pan varchar(10)
+  updated_at timestamp [default: `now()`]
+  
+  Note: 'Loan nominee information'
+}
+
+// ===============================
+// LOAN APPLICATION
+// ===============================
+
+Table loan_applications {
+  application_id bigint [pk]
+  user_id bigint [ref: > users.customer_id, not null]
+  status_id integer [ref: > loan_status_lookup.status_id, not null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp [default: `now()`]
+  
+  Note: 'Basic loan application tracking'
+}
+
+Table loan_details {
+  application_id bigint [pk, ref: > loan_applications.application_id]
+  loan_type varchar(100) [not null]
+  amount decimal(15,2) [not null]
+  interest_rate decimal(5,2)
+  tenure_months integer
+  monthly_emi decimal(15,2)
+  maker_id bigint [ref: > members.member_id]
+  maker_approved_at timestamp
+  maker_comments text
+  checker_id bigint [ref: > members.member_id]
+  checker_approved_at timestamp
+  checker_comments text
+  rejection_reason text
+  updated_at timestamp [default: `now()`]
+  
+  Note: 'Loan business data and processing workflow'
+}
+
+// ===============================
+// DOCUMENT MANAGEMENT
+// ===============================
+
+Table user_documents {
+  document_id bigint [pk, increment]
+  user_id bigint [ref: > users.customer_id, not null]
+  document_type_id integer [ref: > document_types.document_type_id, not null]
+  file_path varchar(500) [not null]
+  is_verified boolean [default: false]
+  
+  Note: 'Customer uploaded documents'
+}
+
+Table loan_documents {
+  loan_document_id bigint [pk, increment]
+  application_id bigint [ref: > loan_applications.application_id, not null]
+  document_type_id integer [ref: > document_types.document_type_id, not null]
+  file_path varchar(500) [not null]
+  is_verified boolean [default: false]
+  
+  Note: 'Loan-specific documents'
+}
+
+// ===============================
+// WORKFLOW & TRACKING
+// ===============================
+
+Table application_status_history {
+  history_id bigint [pk, increment]
+  application_id bigint [ref: > loan_applications.application_id, not null]
+  from_status_id integer [ref: > loan_status_lookup.status_id]
+  to_status_id integer [ref: > loan_status_lookup.status_id, not null]
+  changed_by bigint [ref: > members.member_id]
+  changed_at timestamp [default: `now()`]
+  
+  Note: 'Track all status changes in loan applications'
+}
+
+Table internal_notes {
+  note_id bigint [pk, increment]
+  application_id bigint [ref: > loan_applications.application_id, not null]
+  member_id bigint [ref: > members.member_id, not null]
+  note_content text [not null]
+  note_type varchar(50) [default: 'GENERAL']
+  is_confidential boolean [default: false]
+  created_at timestamp [default: `now()`]
+  
+  Note: 'Internal notes and comments by bank staff'
+}
+
+// ===============================
+// INDEXES FOR PERFORMANCE
+// ===============================
+
+// User-related indexes
+Indexes {
+  users_email [unique] // (email)
+  personal_details_user_id // (user_id)
+  personal_details_aadhaar [unique] // (aadhaar_number)
+  personal_details_pan [unique] // (pan_number)
+  
+  // Application-related indexes
+  loan_applications_user_id // (user_id)
+  loan_applications_number [unique] // (application_number)
+  loan_applications_status // (status_id)
+  loan_applications_submitted // (submitted_at)
+  
+  // Document-related indexes
+  user_documents_user_type // (user_id, document_type_id)
+  loan_documents_app_type // (application_id, document_type_id)
+  
+  // Workflow indexes
+  status_history_application // (application_id)
+  status_history_date // (changed_at)
+  internal_notes_application // (application_id)
+}
+
+// ===============================
+// BUSINESS RULES & CONSTRAINTS
+// ===============================
+
+Note: '''
+Key Business Rules:
+1. Each customer can have multiple loan applications
+2. Each application goes through MAKER → CHECKER approval
+3. Documents must be verified before final approval
+4. Status changes are tracked for audit trail
+5. Personal details are mandatory for loan processing
+6. Employment details determine loan eligibility
+7. Nominee details are optional but recommended
+
+Security Features:
+- Password hashing using BCrypt
+- JWT token-based authentication
+- Role-based access control
+- Document verification workflow
+- Audit trail for all changes
+
+Data Integrity:
+- Foreign key constraints ensure referential integrity
+- Unique constraints on critical fields
+- Check constraints for business rules
+- Proper indexing for performance
+'''
